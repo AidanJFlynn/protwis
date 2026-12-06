@@ -503,3 +503,61 @@ class HomologyModelsTable(models.Model):
             models.Index(fields=["receptor_class"], name="hm_receptor_class_idx"),
             models.Index(fields=["species_common_name"], name="hm_species_idx"),
         ]
+
+class TargetSelectionTable(models.Model):
+    """Model representing the target selection table, one row per receptor (protein family), generated from the data retrieved by TargetSelectionTableRows"""
+
+    # Selection (plain ids, no foreign keys, so the table can be rebuilt independently)
+    family_slug = models.CharField(max_length=100, null=False)  # ProteinFamily slug, submitted as the target selection
+    uniprot_entry_name = models.CharField(max_length=100, null=False)
+    entry_name_short = models.CharField(max_length=100, null=False)  # entry name without the species suffix, matched by the import box
+    has_human_ortholog = models.BooleanField(null=False, default=True)
+
+    # Receptor classification
+    receptor_class = models.CharField(max_length=100, null=True)
+    ligand_type = models.CharField(max_length=200, null=True)
+    receptor_family = models.CharField(max_length=200, null=True)
+    receptor_family_formatting = JSONField(default=list, null=True)
+    uniprot_name = models.CharField(max_length=100, null=True)
+    uniprot_accession = models.CharField(max_length=100, null=True)
+    gene_name = models.CharField(max_length=100, null=True)
+    gene_entrez_id = models.CharField(max_length=20, null=True)
+    gtp_name = models.CharField(max_length=200, null=True)  # receptor name without "receptor", plain text, filtered and ordered on
+    gtp_name_formatting = JSONField(default=list, null=True)
+    gtp_id = models.CharField(max_length=20, null=True)  # index of the protein's GtoPdb web link
+
+    # Ligands
+    ligand_count = models.IntegerField(null=False, default=0)
+
+    # Structures
+    structure_count = models.IntegerField(null=False, default=0)
+    pdb_codes = JSONField(default=list)  # sorted PDB codes of the family's experimental structures
+
+    # G protein coupling (GtoP transduction: Primary / Secondary)
+    gs = models.CharField(max_length=20, null=True)
+    gio = models.CharField(max_length=20, null=True)
+    gq11 = models.CharField(max_length=20, null=True)
+    g1213 = models.CharField(max_length=20, null=True)
+
+    def __str__(self):
+        return "{} - {}".format(self.family_slug, self.uniprot_entry_name)
+
+    class Meta:
+        """Index definitions for the TargetSelectionTable model to optimize query performance during table filtering"""
+
+        db_table = "table_target_selection"
+        indexes = [
+            models.Index(fields=["family_slug"], name="tst_family_slug_idx"),
+            models.Index(fields=["receptor_class"], name="tst_receptor_class_idx"),
+            models.Index(fields=["ligand_type"], name="tst_ligand_type_idx"),
+            models.Index(fields=["receptor_family"], name="tst_receptor_family_idx"),
+            models.Index(fields=["uniprot_name"], name="tst_uniprot_name_idx"),
+            models.Index(fields=["gene_name"], name="tst_gene_name_idx"),
+            models.Index(fields=["gtp_name"], name="tst_gtp_name_idx"),
+            models.Index(fields=["ligand_count"], name="tst_ligand_count_idx"),
+            models.Index(fields=["structure_count"], name="tst_structure_count_idx"),
+            models.Index(fields=["gs"], name="tst_gs_idx"),
+            models.Index(fields=["gio"], name="tst_gio_idx"),
+            models.Index(fields=["gq11"], name="tst_gq11_idx"),
+            models.Index(fields=["g1213"], name="tst_g1213_idx"),
+        ]

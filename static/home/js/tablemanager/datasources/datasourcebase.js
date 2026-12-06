@@ -86,6 +86,18 @@ class DataSourceBase {
   }
 
   /**
+   * Gets the checkbox cell data of every row in the table, whatever the current search, filters and pagination.
+   * Abstract: implemented by the subclasses.
+   * @param {Object} column - The checkbox column.
+   * @param {AbortSignal} [signal] - Aborts the request when the caller no longer needs the result.
+   * @returns {Promise<Array<{row_id: string, data: *}>>} The checkbox cell data of each row.
+   * @throws {Error} Always, in the base class.
+   */
+  async getAllCheckboxRows(column, signal) {
+    throw new Error("getAllCheckboxRows not implemented");
+  }
+
+  /**
    * Gets the row data of every row in the table's current order, regardless of pagination. Abstract: implemented by
    * the subclasses.
    * @param {boolean} applySearch - True for only the rows matching the current search and filters, false for all rows.

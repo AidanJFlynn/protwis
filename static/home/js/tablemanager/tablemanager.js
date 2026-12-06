@@ -333,6 +333,46 @@ class TableManager {
   }
 
   /**
+   * Selects (or deselects) every row whose checkbox cell data matches a predicate, whatever the current search,
+   * filters and pagination. Lets a page select rows from outside the table, e.g. by an id typed or picked elsewhere.
+   * The rendered rows are synchronised and a single checkboxStateChanged event is published.
+   * @async
+   * @param {function({row_id: (number|string), data?: Object}): boolean} predicate - Called with each row's checkbox
+   *   cell data; rows for which it returns true are selected (or deselected).
+   * @param {boolean} [checked=true] - True to select the matching rows, false to deselect them.
+   * @returns {Promise<Array<{row_id: (number|string), data?: Object}>>} The checkbox cell data of the matching rows.
+   * @throws {Error} If the table has no checkbox column, or if more than one row would be selected in a single-select column.
+   */
+  async selectRowsWhere(predicate, checked = true) {
+    const column = this.columns.find((col) => col.data_type === "checkbox");
+    if (!column) {
+      throw new Error("Rows can only be selected in a table with a checkbox column");
+    }
+
+    const rows = await this.dataSource.getAllCheckboxRows(column);
+    const matches = rows.filter((cellData) => cellData?.row_id != null && predicate(cellData));
+
+    const activeCheckboxes = this.state.activeCheckBoxes;
+    if (checked && column.checkboxMultiSelect === false) {
+      if (matches.length > 1) {
+        throw new Error("Only one row can be selected in a single-select checkbox column");
+      }
+      if (matches.length === 1) {
+        activeCheckboxes.clear();
+      }
+    }
+
+    for (const cellData of matches) {
+      const rowId = Number.parseInt(cellData.row_id);
+      checked ? activeCheckboxes.set(rowId, cellData) : activeCheckboxes.delete(rowId);
+    }
+
+    Checkbox.synchroniseVisibleCheckState(this);
+    this.eventPubSub.publish("checkboxStateChanged", { selectedWhere: true, checked: checked, count: matches.length });
+    return matches;
+  }
+
+  /**
    * Fetches the distinct value counts from the data source and displays them in the category count cells.
    * Only the result of the most recent request is displayed; failed or superseded requests are ignored.
    * @returns {Promise<void>} A promise resolving once the counts have been displayed or discarded.

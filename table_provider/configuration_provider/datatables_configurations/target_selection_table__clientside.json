@@ -1,0 +1,56 @@
+{
+  "serverSide": false,
+  "processing": true,
+  "deferRender": true,
+  "scrollX": true,
+  "layout": {
+    "topEnd": "pageLength",
+    "topStart": "buttons"
+  },
+  "ajax": {
+    "url": "/table_provider/target_selection_table_cached",
+    "type": "GET",
+    "cache": false,
+    "dataSrc": "data"
+  },
+  "search": {
+    "regex": true,
+    "caseInsensitive": true
+  },
+  "order": [
+    {
+      "name": "receptor_class",
+      "dir": "asc"
+    },
+    {
+      "name": "ligand_type",
+      "dir": "asc"
+    },
+    {
+      "name": "receptor_family",
+      "dir": "asc"
+    },
+    {
+      "name": "uniprot",
+      "dir": "asc"
+    }
+  ],
+  "lengthMenu": [
+    25,
+    50,
+    100,
+    200
+  ],
+  "nullValuePlaceholder": "-",
+  "showCategoryCounts": false,
+  "buttons": [
+    "clear_selection_default",
+    "clear_filters_default",
+    "column_visibility",
+    "copy_uniprot_ids",
+    "excel_default"
+  ],
+  "localStorageKey": "target_selection_table_clientside",
+  "localStorageDurationDays": 7,
+  "fixedWidthTable": true
+}

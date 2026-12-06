@@ -141,6 +141,7 @@
     </div>
 
     <div class="row">
+      {% block table_toolbar %}
       <div class="col-md-4">
         <span>
           <button type="button" onclick="onlySelectedTargets(this);" class="btn btn-xs btn-primary" id="only_selected">Only selected</button>
@@ -154,6 +155,7 @@
           <button id="selection_table_info" class="btn" disabled></button>
         </span>
       </div>
+      {% endblock %}
       <div class="col-md-12 panel panel-primary" id="target-table-container">
         {% block table %}
         {% endblock %}

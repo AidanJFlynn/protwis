@@ -6,7 +6,7 @@ from django.db import models
 from rest_framework import serializers
 
 from common.models import WebResource, WebLink
-from table_provider.models import GpcrStructureBrowserTable, GpcrStructureStatisticsTable, HomologyModelsTable, LigandComplexModelsTable, PdbTable, PhysiologicalLigandsTable
+from table_provider.models import GpcrStructureBrowserTable, GpcrStructureStatisticsTable, HomologyModelsTable, LigandComplexModelsTable, PdbTable, PhysiologicalLigandsTable, TargetSelectionTable
 
 # Server-side filter datatype for each model field class; checked in order.
 MODEL_FIELD_DATATYPES = (
@@ -609,6 +609,63 @@ class HomologyModelsSerializer(DataTablesSerializerMixin, serializers.Serializer
         return self.string_with_optional_formatting(obj.receptor_class, obj.receptor_class_formatting or [])
 
 
+class TargetSelectionSerializer(DataTablesSerializerMixin, serializers.Serializer):
+    """Serializer to generate JSON for the receptor data stored in the table_target_selection database table."""
+
+    # Fields carried in the checkbox data, read by the target selection page (selection, import, submit)
+    CHECKBOX_DATA_FIELDS = ('family_slug', 'entry_name_short', 'uniprot_entry_name', 'has_human_ortholog')
+
+    checkbox = serializers.SerializerMethodField()
+
+    # Receptor classification
+    receptor_class = serializers.ReadOnlyField(read_only=True)
+    ligand_type = serializers.ReadOnlyField(read_only=True)
+    receptor_family = serializers.SerializerMethodField()
+    uniprot = serializers.SerializerMethodField()
+    gene = serializers.SerializerMethodField()
+    gtp = serializers.SerializerMethodField()
+
+    # Ligands
+    ligand_count = serializers.ReadOnlyField(read_only=True)
+
+    # Structures
+    structure_count = serializers.ReadOnlyField(read_only=True)
+    pdb_codes = serializers.ReadOnlyField(read_only=True)
+
+    # G protein coupling
+    gs = serializers.ReadOnlyField(read_only=True)
+    gio = serializers.ReadOnlyField(read_only=True)
+    gq11 = serializers.ReadOnlyField(read_only=True)
+    g1213 = serializers.ReadOnlyField(read_only=True)
+
+    class Meta:
+        model = TargetSelectionTable
+        datatypes = {'checkbox': 'checkbox'}
+        serializer_method_to_filter_field_map = {
+            'checkbox': 'checkbox', 'receptor_family': 'receptor_family', 'uniprot': 'uniprot_name',
+            'gene': 'gene_name', 'gtp': 'gtp_name',
+        }
+
+    def get_checkbox(self, obj):
+        return {'row_id': obj.id, 'data': {field: getattr(obj, field) for field in self.CHECKBOX_DATA_FIELDS}}
+
+    def get_receptor_family(self, obj):
+        return self.string_with_optional_formatting(obj.receptor_family, obj.receptor_family_formatting or [])
+
+    def get_uniprot(self, obj):
+        return self.weblink_anchor(obj.uniprot_name, obj.uniprot_accession, 'uniprot')
+
+    def get_gene(self, obj):
+        return self.weblink_anchor(obj.gene_name, obj.gene_entrez_id, 'entrez_gene')
+
+    def get_gtp(self, obj):
+        if not obj.gtp_name:
+            return None
+        name = self.string_with_optional_formatting(obj.gtp_name, obj.gtp_name_formatting or [])
+        href = str(WebLink(index=obj.gtp_id, web_resource=self._web_resource('gtop'))) if obj.gtp_id else None
+        return self.anchor(name, href, obj.gtp_name)
+
+
 # Serializer behind each table name used in the configuration files (<table_name>__<variant>.json)
 TABLE_SERIALIZERS = {
     'structure_browser_table': GpcrStructureBrowserSerializer,
@@ -617,4 +674,5 @@ TABLE_SERIALIZERS = {
     'physiological_ligands_table': PhysiologicalLigandsSerializer,
     'ligand_complex_models_table': LigandComplexModelsSerializer,
     'homology_models_table': HomologyModelsSerializer,
+    'target_selection_table': TargetSelectionSerializer,
 }

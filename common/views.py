@@ -341,201 +341,6 @@ def getLigandCountTable():
 
     return data_table
 
-def getTargetTable():
-    data_table = cache.get("target_table")
-    if data_table == None:
-        proteins = Protein.objects.filter(sequence_type__slug="wt",
-                                          family__slug__startswith="0",
-                                          species__common_name="Human").prefetch_related(
-            "family",
-            "family__parent__parent__parent",
-            "genes"
-        )
-        # Acquired slugs
-        slug_list = [ p.family.slug for p in proteins ]
-
-        # Acquire all targets that do not have a human ortholog
-        missing_slugs = list(Protein.objects.filter(sequence_type__slug="wt", family__slug__startswith="0")\
-                                         .exclude(family__slug__in=slug_list)\
-                                         .distinct("family__slug")\
-                                         .values_list("family__slug", flat=True))
-
-        for i in missing_slugs:
-            missing = Protein.objects.filter(family__slug=i)\
-                                        .order_by("id")\
-                                        .prefetch_related(
-                "family",
-                "family__parent__parent__parent",
-                "genes"
-            )
-            proteins = proteins | missing[:1]
-
-        pdbids = list(Structure.objects.filter(structure_type__origin='experiment').values_list("pdb_code__index", "protein_conformation__protein__family_id"))
-
-        allpdbs = {}
-        for pdb in pdbids:
-            if pdb[1] not in allpdbs:
-                allpdbs[pdb[1]] = [pdb[0]]
-            else:
-                allpdbs[pdb[1]].append(pdb[0])
-
-        drugtargets_approved = list(Protein.objects.filter(drugs__drug_status="Approved").values_list("entry_name", flat=True).distinct())
-        drugtargets_trials = list(Protein.objects.filter(drugs__drug_status="Active").values_list("entry_name", flat=True).distinct())
-
-        ligand_set = list(AssayExperiment.objects.values("protein__family__slug")\
-            .annotate(num_ligands=Count("ligand", distinct=True)))
-
-        ligand_count = {}
-        for entry in ligand_set:
-            ligand_count[entry["protein__family__slug"]] = entry["num_ligands"]
-
-        # Filter data source to Guide to Pharmacology until other coupling transduction sources are "consolidated".
-        couplings = ProteinCouplings.objects.filter(source="GuideToPharma").values_list("protein__entry_name",
-                                                                                           "g_protein__name",
-                                                                                           "transduction")
-
-        signaling_data = {}
-        for pairing in couplings:
-            if pairing[0] not in signaling_data:
-                signaling_data[pairing[0]] = {}
-            signaling_data[pairing[0]][pairing[1]] = pairing[2]
-
-        data_table = "<table id='uniprot_selection' class='uniprot_selection stripe compact'> \
-            <thead>\
-              <tr> \
-                <th colspan=1>&nbsp;</th> \
-                <th colspan=6>Receptor classification</th> \
-                <th colspan=1>Ligands</th> \
-                <th colspan=2>Structures</th> \
-<!--                <th colspan=2>Drugs</th> -->\
-                <th colspan=4>G protein coupling</th> \
-              </tr> \
-              <tr> \
-                <th><br><br><input autocomplete='off' class='form-check-input' type='checkbox' onclick='return check_all_targets();'></th> \
-                <th>Class<br>&nbsp;</th> \
-                <th>Ligand type<br>&nbsp;</th> \
-                <th style=\"width; 100px;\">Family<br>&nbsp;</th> \
-                <th style=\"color:red\">Receptor<br>(UniProt)</th> \
-                <th>Gene<br>&nbsp;</th> \
-                <th style=\"color:red\">Receptor<br>(GtP)</th> \
-                <th>Count</th> \
-                <th>Count</th> \
-                <th>PDB(s)<br>&nbsp;</th> \
-<!--                <th>Target of an approved drug</th> \
-                <th>Target in clinical trials</th> --> \
-                <th>Gs<br>&nbsp;</th> \
-                <th>Gi/o<br>&nbsp;</th> \
-                <th>Gq/11<br>&nbsp;</th> \
-                <th>G12/13<br>&nbsp;</th> \
-              </tr> \
-            </thead>\
-            \n \
-            <tbody>\n"
-
-        slug_list = []
-        #link_setup = "<a target=\"_blank\" href=\"{}\"><span class=\"glyphicon glyphicon-new-window btn-xs\"></span></a>"
-        link_setup = "<a target=\"_blank\" href=\"{}\">{}</a>"
-        for p in proteins:
-            # Do not repeat slugs (only unhuman proteins)
-            if p.family.slug in slug_list:
-                continue
-            slug_list.append(p.family.slug)
-            t = {}
-            t['accession'] = p.accession
-            t['name'] = p.entry_name.split("_")[0]
-            t['slug'] = p.family.slug
-            t['class'] = p.family.parent.parent.parent.short().split(' ')[0]
-            t['ligandtype'] = p.family.parent.parent.short()
-            t['family'] = p.family.parent.short()
-            t['uniprot'] = p.entry_short()
-            t['iuphar'] = p.family.name.replace("receptor", '').strip()
-            if(p.genes.first()):
-                t['gene_name'] = p.genes.first().name
-                t['gene_entrez'] = p.genes.first().entrez_id
-                t['gene_weblink'] = p.genes.first().entrez_weblink if p.genes.first().entrez_id else None
-            else:
-                t['gene_name'] = "-"
-                t['gene_entrez'] = None
-                t['gene_weblink'] = None
-
-            # Web resource links
-            #t['uniprot_link'] = ""
-            #t['gtp_link'] = ""
-            uniprot_links = p.web_links.filter(web_resource__slug='uniprot')
-            if uniprot_links.count() > 0:
-                t['uniprot'] = link_setup.format(uniprot_links[0], t['uniprot'])
-
-            gtop_links = p.web_links.filter(web_resource__slug='gtop')
-            if gtop_links.count() > 0:
-                t['iuphar'] = link_setup.format(gtop_links[0], t['iuphar'])
-                
-            if t['gene_weblink']:
-                t['gene_display'] = link_setup.format(t['gene_weblink'], t['gene_name'])
-            else:
-                t['gene_display'] = t['gene_name']
-
-            # Ligand count
-            t['ligand_count'] = 0
-            if t['slug'] in ligand_count:
-                t['ligand_count'] = link_setup.format("/ligand/target/all/" + t['slug'], ligand_count[t['slug']])
-
-            t['pdbid'] = t['pdbid_two'] = t['pdbid_tooltip'] = "-"
-            t['pdb_count'] = 0
-            if p.family_id in allpdbs:
-                t['pdb_count'] = len(allpdbs[p.family_id])
-
-                pdb_entries = allpdbs[p.family_id]
-                pdb_entries.sort()
-                t['pdbid'] = ",".join(pdb_entries)
-                t['pdbid_two'] = ",".join(pdb_entries[:2])
-                if len(allpdbs[p.family_id]) > 2:
-                    t['pdbid_two'] += ",..."
-                    n = 4 # Number of PDBs per line
-                    pdb_sets = ["&nbsp;&nbsp;".join(pdb_entries[i:i + n]) for i in range(0, len(pdb_entries), n)]
-                    t['pdbid_tooltip'] = "<br>".join(pdb_sets)
-
-            t['approved_target'] = "Yes" if p.entry_name in drugtargets_approved else "No"
-            t['clinical_target'] = "Yes" if p.entry_name in drugtargets_trials else "No"
-
-            gprotein_families = ["Gs", "Gi/o", "Gq/11", "G12/13"]
-            for gprotein in gprotein_families:
-                if p.entry_name in signaling_data and gprotein in signaling_data[p.entry_name]:
-                    t[gprotein] = signaling_data[p.entry_name][gprotein]
-                else:
-                    t[gprotein] = "-"
-
-            # data-search="{t["pdbid"]}" is hidden and used for search box. 
-            # t["pdbid_two"] is one shown. Show only first two pdb's.
-            is_human = ("No" if t['slug'] in missing_slugs else "Yes")
-            data_toggle = 'data-toggle="tooltip"' if t["pdbid_tooltip"]!="-" else ""
-            data_table += f'''<tr> 
-            <td data-sort="0"><input autocomplete="off" class="form-check-input" type="checkbox" 
-                name="targets" id="{t["slug"]}" data-entry="{t["name"]}" 
-                    data-human="{is_human}"></td> 
-            <td>{t["class"]}</td> 
-            <td>{t["ligandtype"]}</td> 
-            <td>{t["family"]}</td> 
-            <td><span>{t["uniprot"]}</span></td>
-            <td><span>{t['gene_display']}</span></td> 
-            <td><span class="expand">{t["iuphar"]}</span></td> 
-            <td>{t["ligand_count"]}</td> 
-            <td>{t["pdb_count"]}</td> 
-            <td><span {data_toggle} data-html="true" 
-                data-placement="bottom" title="{t["pdbid_tooltip"]}" 
-                data-search="{t["pdbid"]}" >{ t["pdbid_two"]}</span></td> 
-            <!--<td>{t["approved_target"]}</td> 
-            <td>{t["clinical_target"]}</td>--> 
-            <td>{ t[gprotein_families[0]].capitalize()}</td> 
-            <td>{t[gprotein_families[1]].capitalize()}</td> 
-            <td>{t[gprotein_families[2]].capitalize()}</td> 
-            <td>{t[gprotein_families[3]].capitalize()}</td> 
-            </tr>\n''' 
-
-        data_table += "</tbody></table>"
-        cache.set("target_table", data_table, 60*60*24*7)
-
-    return data_table
-
 def getReferenceTable(pathway, subtype):
     cache_key = "reference_table_" + pathway + "_" + subtype
     data_table = cache.get(cache_key)
@@ -845,9 +650,11 @@ class AbsReferenceSelectionTable(TemplateView):
         return context
 
 class AbsTargetSelectionTable(TemplateView):
-    """An abstract class for the tablew target selection page used in many apps.
+    """An abstract class for the table target selection page used in many apps.
 
-    To use it in another app, create a class-based view that extends this class
+    The table is a TableManager table backed by table_provider (target_selection_table); the page template
+    (common/targetselectiontable.html) wires the family tree, import/export box and continue buttons to it.
+    To use it in another app, create a class-based view that extends this class.
     """
 
     template_name = 'common/targetselectiontable.html'
@@ -904,8 +711,6 @@ class AbsTargetSelectionTable(TemplateView):
             # remove the parent family (for all other families than the root of the tree, the parent should be shown)
             del ppf
 
-            # Load the target table data
-            table_data = getTargetTable()
     except Exception as e:
         pass
 
@@ -3301,21 +3106,6 @@ def get_gpcr_class(item):
     while item.parent.parent!=None:
         item = item.parent
     return item
-
-@csrf_exempt
-@cache_page(60*60*24*7)
-def TargetTableData(request):
-    """
-    Creates a table for selection of targets.
-
-    The goal is to to offer an alternative to the togglefamilytreenode
-    alternative already present in the selection logic.
-    Here we do server-side rendering of the table. This is a common trick to optimize response to client.
-    See the following relevant video from google chrome.
-    <https://youtu.be/ff4fgQxPaO0>
-    """
-
-    return HttpResponse(getTargetTable())
 
 @require_GET
 def get_reference(request):

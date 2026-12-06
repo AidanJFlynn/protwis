@@ -1,7 +1,7 @@
 from django.conf.urls import url
 from django.views.decorators.cache import cache_page
 from django.views.generic import TemplateView
-from table_provider.views import GpcrStructureBrowserSummaryTable, GpcrStructureStatisticsSummaryTable, PdbStructureSummaryTable, PhysiologicalLigandsSummaryTable, LigandComplexModelsSummaryTable, HomologyModelsSummaryTable, ConfigurationFactoryView
+from table_provider.views import GpcrStructureBrowserSummaryTable, GpcrStructureStatisticsSummaryTable, PdbStructureSummaryTable, PhysiologicalLigandsSummaryTable, LigandComplexModelsSummaryTable, HomologyModelsSummaryTable, TargetSelectionSummaryTable, ConfigurationFactoryView
 
 
 def datatable_urls(path, view_class, name, cached_path=None):
@@ -38,6 +38,8 @@ urlpatterns = [
                     cached_path='structure_browser_table_cached'),
     *datatable_urls('homology_models_table', HomologyModelsSummaryTable, 'homology_models_table',
                     cached_path='homology_models_table_cached'),
+    *datatable_urls('target_selection_table', TargetSelectionSummaryTable, 'target_selection_table',
+                    cached_path='target_selection_table_cached'),
 
     ######################################
     # TableManager configuration factory #

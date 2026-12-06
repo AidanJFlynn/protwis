@@ -188,6 +188,17 @@ class ClientDataSource extends DataSourceBase {
   }
 
   /**
+   * Gets the checkbox cell data of every row, from the loaded rows (including rows hidden by the current search and filters).
+   * @param {Object} column - The checkbox column.
+   * @param {AbortSignal} [signal] - Not used: client-side rows are already loaded, so there is no request to abort.
+   * @returns {Promise<Array<{row_id: string, data: *}>>} The checkbox cell data of each row.
+   */
+  async getAllCheckboxRows(column, signal) {
+    await this.tableManagerReference.ready;
+    return this._dataTable.rows({ search: "none" }).data().toArray().map((rowData) => rowData[column.json_id]);
+  }
+
+  /**
    * Gets the row data of every row in the table's current order, from the loaded rows.
    * @param {boolean} applySearch - True for only the rows matching the current search and filters, false for all rows.
    * @returns {Promise<Array<Object>>} The row data of each row.

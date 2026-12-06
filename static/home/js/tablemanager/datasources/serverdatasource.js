@@ -158,6 +158,26 @@ class ServerDataSource extends DataSourceBase {
   }
 
   /**
+   * Gets the checkbox cell data of every row in the table, from the server. Uses the checkbox column's options endpoint
+   * with the last data request's parameters and every search cleared, so scope parameters added by ajax.data (such as
+   * the PDB table's effector) are kept.
+   * @param {Object} column - The checkbox column.
+   * @param {AbortSignal} [signal] - Aborts the request when the caller no longer needs the result.
+   * @returns {Promise<Array<{row_id: string, data: *}>>} The checkbox cell data of each row.
+   */
+  async getAllCheckboxRows(column, signal) {
+    await this.tableManagerReference.ready;
+    const query = new URLSearchParams(this._currentSearchQuery());
+    for (const key of [...query.keys()]) {
+      if (ServerDataSource.SEARCH_VALUE_PARAMS.test(key)) {
+        query.set(key, "");
+      }
+    }
+    const rows = await this._fetchJson(this._url(ServerDataSource.PATHS.options(column.json_id), query.toString()), signal);
+    return rows.map((row) => row[column.json_id]);
+  }
+
+  /**
    * Gets the row data of every row in the table's current order from the server, by repeating the table's last data
    * request without pagination (length=-1). For all rows the global and column searches are cleared; scope parameters
    * added by ajax.data (such as the PDB table's effector) are kept.

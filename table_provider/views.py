@@ -11,8 +11,8 @@ from rest_framework.pagination import LimitOffsetPagination
 
 #Table provider imports
 from table_provider.configuration_provider.configuration_factory import ColumnConfigurationFactory, DataTablesConfigurationFactory
-from table_provider.models import GpcrStructureBrowserTable, GpcrStructureStatisticsTable, HomologyModelsTable, LigandComplexModelsTable, PdbTable, PhysiologicalLigandsTable
-from table_provider.serializers import GpcrStatisticsSummarySerializer, GpcrStructureBrowserSerializer, HomologyModelsSerializer, LigandComplexModelsSerializer, PdbStructureSummarySerializer, PhysiologicalLigandsSerializer
+from table_provider.models import GpcrStructureBrowserTable, GpcrStructureStatisticsTable, HomologyModelsTable, LigandComplexModelsTable, PdbTable, PhysiologicalLigandsTable, TargetSelectionTable
+from table_provider.serializers import GpcrStatisticsSummarySerializer, GpcrStructureBrowserSerializer, HomologyModelsSerializer, LigandComplexModelsSerializer, PdbStructureSummarySerializer, PhysiologicalLigandsSerializer, TargetSelectionSerializer
 from table_provider.serverside.filters import FilterSet, FilterError, TextFilter, BooleanFilter
 from table_provider.serverside.querystringprocessing import DatatablesQueryStringProcessor, QueryStringProcessingError
 
@@ -229,6 +229,14 @@ class HomologyModelsSummaryTable(DataTablesView):
     model = HomologyModelsTable
     serializer_class = HomologyModelsSerializer
     checkbox_fields = ('id', 'model_id', 'uniprot_entry_name', 'state')
+
+
+class TargetSelectionSummaryTable(DataTablesView):
+    """API endpoint for the target selection pages (one row per receptor)"""
+
+    model = TargetSelectionTable
+    serializer_class = TargetSelectionSerializer
+    checkbox_fields = ('id',) + TargetSelectionSerializer.CHECKBOX_DATA_FIELDS
 
 
 class ConfigurationFactoryView(views.APIView):

@@ -1641,6 +1641,18 @@ class DataSourceBase {
   }
 
   /**
+   * Gets the checkbox cell data of every row in the table, whatever the current search, filters and pagination.
+   * Abstract: implemented by the subclasses.
+   * @param {Object} column - The checkbox column.
+   * @param {AbortSignal} [signal] - Aborts the request when the caller no longer needs the result.
+   * @returns {Promise<Array<{row_id: string, data: *}>>} The checkbox cell data of each row.
+   * @throws {Error} Always, in the base class.
+   */
+  async getAllCheckboxRows(column, signal) {
+    throw new Error("getAllCheckboxRows not implemented");
+  }
+
+  /**
    * Gets the row data of every row in the table's current order, regardless of pagination. Abstract: implemented by
    * the subclasses.
    * @param {boolean} applySearch - True for only the rows matching the current search and filters, false for all rows.
@@ -1922,6 +1934,17 @@ class ClientDataSource extends DataSourceBase {
   async getSearchSetRows(column, signal) {
     await this.tableManagerReference.ready;
     return this._dataTable.rows({ search: "applied" }).data().toArray().map((rowData) => rowData[column.json_id]);
+  }
+
+  /**
+   * Gets the checkbox cell data of every row, from the loaded rows (including rows hidden by the current search and filters).
+   * @param {Object} column - The checkbox column.
+   * @param {AbortSignal} [signal] - Not used: client-side rows are already loaded, so there is no request to abort.
+   * @returns {Promise<Array<{row_id: string, data: *}>>} The checkbox cell data of each row.
+   */
+  async getAllCheckboxRows(column, signal) {
+    await this.tableManagerReference.ready;
+    return this._dataTable.rows({ search: "none" }).data().toArray().map((rowData) => rowData[column.json_id]);
   }
 
   /**
@@ -2241,6 +2264,26 @@ class ServerDataSource extends DataSourceBase {
     // The search set uses the column's options endpoint with the current search parameters: for the checkbox
     // column the server returns each matching row's checkbox data ({json_id: {row_id, data}}) instead of distinct values.
     const rows = await this._fetchJson(this._url(ServerDataSource.PATHS.options(column.json_id), this._currentSearchQuery()), signal);
+    return rows.map((row) => row[column.json_id]);
+  }
+
+  /**
+   * Gets the checkbox cell data of every row in the table, from the server. Uses the checkbox column's options endpoint
+   * with the last data request's parameters and every search cleared, so scope parameters added by ajax.data (such as
+   * the PDB table's effector) are kept.
+   * @param {Object} column - The checkbox column.
+   * @param {AbortSignal} [signal] - Aborts the request when the caller no longer needs the result.
+   * @returns {Promise<Array<{row_id: string, data: *}>>} The checkbox cell data of each row.
+   */
+  async getAllCheckboxRows(column, signal) {
+    await this.tableManagerReference.ready;
+    const query = new URLSearchParams(this._currentSearchQuery());
+    for (const key of [...query.keys()]) {
+      if (ServerDataSource.SEARCH_VALUE_PARAMS.test(key)) {
+        query.set(key, "");
+      }
+    }
+    const rows = await this._fetchJson(this._url(ServerDataSource.PATHS.options(column.json_id), query.toString()), signal);
     return rows.map((row) => row[column.json_id]);
   }
 
@@ -5230,6 +5273,46 @@ class TableManager {
       // The checkboxStateChanged is published by the default checkbox click handler, 
       // and should be published by any custom click handler that is registered for the checkbox column.
       this.eventPubSub.subscribe("checkboxStateChanged", () => this.state.masterCheckbox.synchroniseCheckedState(this));
+  }
+
+  /**
+   * Selects (or deselects) every row whose checkbox cell data matches a predicate, whatever the current search,
+   * filters and pagination. Lets a page select rows from outside the table, e.g. by an id typed or picked elsewhere.
+   * The rendered rows are synchronised and a single checkboxStateChanged event is published.
+   * @async
+   * @param {function({row_id: (number|string), data?: Object}): boolean} predicate - Called with each row's checkbox
+   *   cell data; rows for which it returns true are selected (or deselected).
+   * @param {boolean} [checked=true] - True to select the matching rows, false to deselect them.
+   * @returns {Promise<Array<{row_id: (number|string), data?: Object}>>} The checkbox cell data of the matching rows.
+   * @throws {Error} If the table has no checkbox column, or if more than one row would be selected in a single-select column.
+   */
+  async selectRowsWhere(predicate, checked = true) {
+    const column = this.columns.find((col) => col.data_type === "checkbox");
+    if (!column) {
+      throw new Error("Rows can only be selected in a table with a checkbox column");
+    }
+
+    const rows = await this.dataSource.getAllCheckboxRows(column);
+    const matches = rows.filter((cellData) => cellData?.row_id != null && predicate(cellData));
+
+    const activeCheckboxes = this.state.activeCheckBoxes;
+    if (checked && column.checkboxMultiSelect === false) {
+      if (matches.length > 1) {
+        throw new Error("Only one row can be selected in a single-select checkbox column");
+      }
+      if (matches.length === 1) {
+        activeCheckboxes.clear();
+      }
+    }
+
+    for (const cellData of matches) {
+      const rowId = Number.parseInt(cellData.row_id);
+      checked ? activeCheckboxes.set(rowId, cellData) : activeCheckboxes.delete(rowId);
+    }
+
+    Checkbox.synchroniseVisibleCheckState(this);
+    this.eventPubSub.publish("checkboxStateChanged", { selectedWhere: true, checked: checked, count: matches.length });
+    return matches;
   }
 
   /**

@@ -1,0 +1,124 @@
+[
+  {
+    "column_group": "Receptor classification",
+    "json_id": "checkbox",
+    "title": "",
+    "data_type": "checkbox",
+    "checkboxMultiSelect": true,
+    "allow_filter": false,
+    "width": "20px",
+    "orderable": false
+  },
+  {
+    "column_group": "Receptor classification",
+    "json_id": "receptor_class",
+    "title": "Class",
+    "data_type": "textselect",
+    "allow_filter": true,
+    "width": "70px"
+  },
+  {
+    "column_group": "Receptor classification",
+    "json_id": "ligand_type",
+    "title": "Ligand type",
+    "data_type": "textselect",
+    "allow_filter": true,
+    "width": "140px"
+  },
+  {
+    "column_group": "Receptor classification",
+    "json_id": "receptor_family",
+    "title": "Family",
+    "data_type": "textselect",
+    "show_symbol_popup": true,
+    "allow_filter": true,
+    "width": "180px"
+  },
+  {
+    "column_group": "Receptor classification",
+    "json_id": "uniprot",
+    "title": "Receptor (UniProt)",
+    "data_type": "weblinktextselect",
+    "allow_filter": true,
+    "width": "110px"
+  },
+  {
+    "column_group": "Receptor classification",
+    "json_id": "gene",
+    "title": "Gene",
+    "data_type": "weblinktextselect",
+    "allow_filter": true,
+    "width": "110px"
+  },
+  {
+    "column_group": "Receptor classification",
+    "json_id": "gtp",
+    "title": "Receptor (GtP)",
+    "data_type": "weblinktextselect",
+    "show_symbol_popup": true,
+    "allow_filter": true,
+    "width": "140px"
+  },
+  {
+    "column_group": "Ligands",
+    "json_id": "ligand_count",
+    "title": "Count",
+    "data_type": "numeric",
+    "precision": 0,
+    "allow_filter": true,
+    "width": "90px",
+    "cellInjectors": ["ligandCountLink"],
+    "exportHeaderOverride": "Ligand count"
+  },
+  {
+    "column_group": "Structures",
+    "json_id": "structure_count",
+    "title": "Count",
+    "data_type": "numeric",
+    "precision": 0,
+    "allow_filter": true,
+    "width": "90px",
+    "exportHeaderOverride": "Structure count"
+  },
+  {
+    "column_group": "Structures",
+    "json_id": "pdb_codes",
+    "title": "PDB(s)",
+    "data_type": "textlist",
+    "max_list_items": 2,
+    "allow_filter": true,
+    "width": "120px"
+  },
+  {
+    "column_group": "G protein coupling",
+    "json_id": "gs",
+    "title": "Gs",
+    "data_type": "textselect",
+    "allow_filter": true,
+    "width": "90px"
+  },
+  {
+    "column_group": "G protein coupling",
+    "json_id": "gio",
+    "title": "Gi/o",
+    "data_type": "textselect",
+    "allow_filter": true,
+    "width": "90px"
+  },
+  {
+    "column_group": "G protein coupling",
+    "json_id": "gq11",
+    "title": "Gq/11",
+    "data_type": "textselect",
+    "allow_filter": true,
+    "width": "90px"
+  },
+  {
+    "column_group": "G protein coupling",
+    "json_id": "g1213",
+    "title": "G12/13",
+    "data_type": "textselect",
+    "allow_filter": true,
+    "width": "90px"
+  }
+]

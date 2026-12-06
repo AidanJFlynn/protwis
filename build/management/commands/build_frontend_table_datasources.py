@@ -6,7 +6,7 @@ import django.apps
 from django.core.management.base import BaseCommand
 
 # Table model imports
-from table_provider.models import GpcrStructureBrowserTable, GpcrStructureStatisticsTable, HomologyModelsTable, LigandComplexModelsTable, PdbTable, PhysiologicalLigandsTable
+from table_provider.models import GpcrStructureBrowserTable, GpcrStructureStatisticsTable, HomologyModelsTable, LigandComplexModelsTable, PdbTable, PhysiologicalLigandsTable, TargetSelectionTable
 
 # Table query imports
 from structure.tables.structure_browser_table_query import StructureBrowserTableRows
@@ -15,6 +15,7 @@ from contactnetwork.tables.pdb_table_query import PdbTableDataSource
 from ligand.tables.physiological_ligands_query import PhysiologicalLigandsTableRows
 from structure.tables.ligand_complex_models_query import LigandComplexModelsTableRows
 from structure.tables.homology_models_query import HomologyModelsTableRows
+from common.tables.target_selection_query import TargetSelectionTableRows
 
 # Other imports
 from common.tools import HTMLRemover, test_model_updates
@@ -36,6 +37,7 @@ class Command(BaseCommand):
             'build_physiological_ligands_table',
             'build_ligand_complex_models_table',
             'build_homology_models_table',
+            'build_target_selection_table',
         ]
 
         for f in functions:
@@ -143,6 +145,19 @@ class Command(BaseCommand):
         HomologyModelsTable.objects.bulk_create(rows, batch_size=10000)
 
         self.logger.info('COMPLETED BUILDING HOMOLOGY MODELS TABLE ({} rows)'.format(len(rows)))
+
+    def build_target_selection_table(self):
+        """ Builds table_provider.TargetSelectionTable, a flat per receptor table
+            consumed by the target selection pages (common.views.AbsTargetSelectionTable)."""
+        self.logger.info('BUILDING TARGET SELECTION TABLE')
+
+        TargetSelectionTable.objects.all().delete()
+
+        html_containing_fields = ['receptor_family', 'gtp_name']
+        rows = [ TargetSelectionTable(**self._clean_html_content(row, html_containing_fields)) for row in TargetSelectionTableRows() ]
+        TargetSelectionTable.objects.bulk_create(rows, batch_size=10000)
+
+        self.logger.info('COMPLETED BUILDING TARGET SELECTION TABLE ({} rows)'.format(len(rows)))
 
     def build_pdb_structure_table(self):
         """Builds the PDB structure summary table by fetching data from the PdbTableDataSource and bulk creating PdbTable instances."""        
